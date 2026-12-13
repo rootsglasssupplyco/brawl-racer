@@ -1,0 +1,4 @@
+node_modules/
+tools/artifact/
+assets/models/*.glb.json
+design/
