@@ -51,7 +51,11 @@ Pick **Online** on the title screen, set up your driver and kart, then:
 
 Everyone uses the one-player keys. Computer rivals fill the grid up to six karts. If a guest leaves mid-race the computer drives their kart; if the host leaves, the race ends for everyone.
 
-It only works from a normal web address (the public game link, or `play.bat` on your own PC for testing). The private Claude artifact link blocks outside connections.
+Public game link, the one to send to friends: **https://rootsglasssupplyco.github.io/brawl-racer/**
+
+Online only works from a normal web address (that link, or `play.bat` on your own PC for testing). The private Claude artifact link blocks outside connections.
+
+The public link is this folder on GitHub Pages (repository `rootsglasssupplyco/brawl-racer`, branch `main`). To update it after a change: `git add -A`, `git commit`, `git push` from this folder; the page refreshes in about a minute. The `design/` notes are left out of the public copy.
 
 ## What is in the demo
 
