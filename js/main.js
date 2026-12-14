@@ -97,6 +97,7 @@ const H = {
   join() { H.setName(); const e = document.getElementById('o-code'), code = (e ? e.value : '').toUpperCase().replace(/[^A-Z]/g, '');
     if (code.length !== 4) { ui.renderOnline({ ...net.state(), error: 'Type the four-letter room code.' }); return; } net.join(code, myProfile()); },
   leave() { net.leave(); },
+  swap() { input.swap = !input.swap; },
   startnet() { if (net.role === 'host' && !net.racing) net.start(lapsFor(net.track)); },
   lobby() { if (net.role === 'host') net.toLobby(); },
   who(i) { edit = ui.edit = i; showGarage(gstep); if (gstep === 'driver') ui.renderDriver(); else ui.renderKart(); },
@@ -185,7 +186,7 @@ function applySnap(m) {
 }
 
 function handleEvents(w, focus) {
-  const race = mode === 'race', gain = race ? 1 : 0.25, shake = (i, a) => { if (!RM && i >= 0) (i ? cam2 : cam).shake(a); };
+  const race = mode === 'race', gain = race ? 1 : 0.25, shake = (i, a) => { if (i >= 0) input.rumble(i, a); if (!RM && i >= 0) (i ? cam2 : cam).shake(a); };
   for (const e of w.events) {
     const k = e.kart !== undefined ? w.karts[e.kart] : null, hi = race ? localIdx(k) : -1, mine = hi >= 0, v = k ? views[k.id] : null;
     const near = (x, z) => gain * clamp(1 - Math.hypot(x - focus.x, z - focus.z) / 48, 0, 1), kv = k ? (mine ? 1 : near(k.x, k.z) * 0.6) : gain;
@@ -229,7 +230,7 @@ function handleEvents(w, focus) {
 function layout() {
   const w = innerWidth, h = innerHeight; split = mode === 'race' && !!world && world.humans.length === 2 && !hs && !gs; const vw = split ? Math.floor(w / 2) : w;
   renderer.setSize(w, h, false); composer.setSize(vw, h); composer2.setSize(vw, h); camera.aspect = camera2.aspect = vw / h; gcam.aspect = w / h; camera.updateProjectionMatrix(); camera2.updateProjectionMatrix();
-  cam.wide = cam2.wide = split ? 12 : 0; input.two = split; ui.setSplit(split);
+  cam.wide = cam2.wide = split ? 12 : 0; input.two = split; ui.setSplit(split, input.assign().map(a => a.kind));
   if (w > 900) gcam.setViewOffset(w, h, w * 0.17, 0, w, h); else gcam.setViewOffset(w, h, 0, h * 0.24, w, h);
   gcam.updateProjectionMatrix();
 }
@@ -241,12 +242,24 @@ function simStep(w, race, cmd, focus) {
   if (race) w.humans.forEach((h, i) => { if (h.auto || h.finished) return; const c = i ? input.cmd2 : cmd, inp = h.input; inp.steer = c.steer; inp.gas = c.gas; inp.brake = c.brake; inp.drift = c.drift; inp.bump = c.bump; inp.item = c.item; });
   stepWorld(w, DT); handleEvents(w, focus);
 }
+// controller in the menus: stick or D-pad moves the highlight, A presses it, B goes back
+let padSeen = '', resT = 0;
+function padMenu() {
+  const n = input.nav, key = input.padCount + (input.swap ? 's' : '');
+  if (key !== padSeen) { padSeen = key; ui.setPads(input.padCount, input.labels()); }
+  if (!ui.cur.some(s => s !== 'hud')) { n.dx = n.dy = 0; n.back = false; return; }
+  if (n.dx || n.dy) { ui.padMove(n.dx, n.dy); n.dx = n.dy = 0; }
+  if (n.back) { n.back = false; ui.padBack(); }
+  ui.padSync();
+}
+addEventListener('pointerdown', () => ui.padClear());
 function loop(now) { requestAnimationFrame(loop); frame(now); }
 function frame(now) {
   const dt = Math.min(0.1, Math.max(0.0001, (now - last) / 1000)); last = now; time += dt; fpsS += (1 / dt - fpsS) * 0.05; lastCalls = renderer.info.render.calls; lastTris = renderer.info.render.triangles; renderer.info.reset();
   if (input.took('mute')) ui.h.mute();
+  padMenu();
   if (mode === 'garage') {
-    input.poll(dt); if (input.took('ok')) ui.primary(); input.took('pause');
+    input.poll(dt); if (input.took('ok')) ui.padOk(); input.took('pause');
     if (gstep === 'driver') { if (!drag.on) { spinHold -= dt; if (spinHold <= 0) gstand.yaw += dt * 0.35; } gstand.update(time); } else gview.showcase(time, dt);
     sound.music('highway', 0.4);
     renderPass.scene = garage; renderPass.camera = gcam; bloom.enabled = false; renderer.toneMappingExposure = 1; composer.render();
@@ -257,10 +270,11 @@ function frame(now) {
   if (race) {
     if (input.took('pause') && !resultsShown && !ui.cur.includes('help')) {      // an online race cannot stop, so there the key only opens the menu
       if (online) ui.show(ui.cur.includes('pause') ? ['hud'] : ['hud', 'pause']); else { paused = !paused; ui.show(paused ? ['hud', 'pause'] : ['hud']); } sound.play('ui'); }
-    if ((paused || resultsShown || ui.cur.includes('pause')) && input.took('ok')) ui.primary();
+    { const ok = input.took('ok'); if (ok && (paused || ui.cur.includes('pause') || (resultsShown && time - resT > 0.8))) ui.padOk(); }   // A is also the gas button, so a press only counts once a menu is up
     if (online) { if (input.took('respawn')) resetFlag = true; input.took('respawn2'); }
     else for (let i = 0; i < 2; i++) { const h = w.humans[i], hit = input.took(i ? 'respawn2' : 'respawn'); respawnCd[i] -= dt; if (h && hit && !paused && respawnCd[i] <= 0 && w.phase === 'race' && !h.finished) { respawn(h, w); respawnCd[i] = 2; } }
-  } else { if (input.took('ok')) ui.primary(); input.took('pause'); input.took('respawn'); input.took('respawn2'); }
+  } else { if (input.took('ok')) ui.padOk(); input.took('pause'); input.took('respawn'); input.took('respawn2'); }
+  if (world !== w || mode === 'garage') return;      // a button press just left this race or the title screen
   const focus = race ? pk : w.karts[1];
   if (online) { netPump(now); acc = netAcc; const d = Math.exp(-dt * 9); for (const v of views) { v.nx *= d; v.ny *= d; v.nz *= d; v.nyaw *= d; } }
   else if (!paused) {
@@ -271,7 +285,7 @@ function frame(now) {
   const a = paused ? 1 : acc / DT, vdt = paused ? 0 : dt;
   for (let i = 0; i < views.length; i++) views[i].update(w.karts[i], w, vdt, a, paused ? null : fx, camera);
   fx.update(vdt, w, time);
-  const follow = (c, k, m) => { const p = views[k.id].root.position; c.update(k, { x: p.x, y: p.y, z: p.z, yaw: k.yaw + views[k.id].nyaw }, w, dt, m, time); };
+  const follow = (c, k, m) => { const p = views[k.id].root.position; c.update(k, { x: p.x, y: p.y, z: p.z, yaw: k.yaw + (views[k.id] ? views[k.id].nyaw : 0) }, w, dt, m, time); };
   if (!race) follow(cam, focus, 'attract');
   else (split ? w.humans : [pk]).forEach((h, i) => follow(i ? cam2 : cam, h, w.phase === 'countdown' ? 'intro' : h.finished ? 'finish' : 'race'));
   trackScene.tick(time, vdt, camera); fx.resize(canvas.height, camera.fov);
@@ -279,7 +293,7 @@ function frame(now) {
     const s01 = clamp(Math.abs(pk.speed) / TUNE.topSpeed, 0, 1.4), sf = SURF[pk.surf] || SURF.asphalt;
     sound.drive(s01, pk.input.gas > 0, pk.boostT > 0, !!pk.drift && pk.grounded, pk.heat, !!sf.offroad || pk.surf === 'water', !paused && w.phase !== 'countdown' || (!paused && w.phase === 'countdown'));
     sound.music(w.track.def.theme, paused ? 0.3 : 1);
-    if (w.phase === 'finish') { finishT += dt; if (finishT > 3.4 && !resultsShown) { resultsShown = true; ui.results(w); ui.show(['results']); } }
+    if (w.phase === 'finish') { finishT += dt; if (finishT > 3.4 && !resultsShown) { resultsShown = true; resT = time; ui.results(w); ui.show(['results']); } }
     let dbg = null;
     if (DEBUG) dbg = `fps ${fpsS.toFixed(0)}  calls ${lastCalls}  tris ${(lastTris / 1000).toFixed(0)}k\nv ${pk.speed.toFixed(1)}  s ${pk.s.toFixed(0)}  d ${pk.d.toFixed(1)}  ${pk.surf}  ${pk.grounded ? 'ground' : 'air'}\nheat ${pk.heat.toFixed(2)} t${pk.heatTier}  drift ${pk.drift}  boost ${pk.boostT.toFixed(1)}  lap ${pk.lap}  place ${pk.place}`;
     if (!resultsShown) { if (split) w.humans.forEach((h, i) => ui.hudHalf(i, h, w, vdt)); else ui.hud(pk, w, vdt, dbg); }

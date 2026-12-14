@@ -26,7 +26,7 @@ node tools/serve.mjs 8765
 | Esc / P | Pause |
 | M | Mute |
 
-Gamepad: stick steer, right trigger gas, left trigger brake, right bumper drift, X bump, left bumper item, Start pause, Back reset. Menus need the mouse or Enter.
+Controller (Xbox-style layout): plug it in and press any button so the browser sees it. Stick or D-pad steer, RT or A gas, LT or B brake, RB drift, X bump, LB or Y item, Start pause, Back reset. It rumbles on hits where the browser supports that. In the menus the stick or D-pad moves the highlight, A selects and B goes back. The title screen says how many controllers are connected.
 
 ### Two players on one screen
 
@@ -40,7 +40,7 @@ Pick **2 players** on the title screen. Each player sets up a driver and kart wi
 | Item | E (or K) | . |
 | Reset to the track | R | Backspace |
 
-With one gamepad plugged in it belongs to player 2. With two, each player gets one.
+Controllers in a two-player race: with one controller it is player 1 and the whole keyboard (the one-player keys) is player 2. With two controllers each player gets one. The track screen shows who has what, with a Swap button to flip it.
 
 ### Online (up to 4 players)
 

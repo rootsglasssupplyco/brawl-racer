@@ -30,7 +30,9 @@ const put = (e, v) => { if (e && e._v !== v) { e._v = v; e.textContent = v; } };
 const ORIGINAL = { bomber: '#4f7d58', skater: '#7d7a48', masked: '#8dbb3c' };
 const KEYS2 = [`<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive</span><span><kbd>Space</kbd> drift</span><span><kbd>F</kbd> bump</span><span><kbd>E</kbd> item</span><span><kbd>R</kbd> reset</span>`,
   `<span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> drive</span><span><kbd>Right Shift</kbd> drift</span><span><kbd>/</kbd> bump</span><span><kbd>.</kbd> item</span><span><kbd>Backspace</kbd> reset</span>`];
-const PAD = `<span>Gamepad: stick, right trigger gas, right bumper drift, X bump, left bumper item</span>`;
+const KEYS1 = `<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive</span><span><kbd>Space</kbd> hop, hold to drift</span><span><kbd>J</kbd> bump or ram</span><span><kbd>K</kbd> item</span><span><kbd>Esc</kbd> pause</span>`;
+const PAD = `<span>Controller: <kbd>Stick</kbd> steer</span><span><kbd>RT</kbd> or <kbd>A</kbd> gas</span><span><kbd>LT</kbd> brake</span><span><kbd>RB</kbd> drift</span><span><kbd>X</kbd> bump</span><span><kbd>LB</kbd> item</span><span><kbd>Start</kbd> pause</span>`;
+const HINTS = { pad: PAD, keys: KEYS1 };
 const badge = r => `<span class="badge ${r}">${r === 'legendary' ? '★ ' : ''}${r[0].toUpperCase() + r.slice(1)}</span>`;
 
 export class UI {
@@ -42,11 +44,13 @@ export class UI {
         <p>Kart racing where bumping is the point. Drift to build Heat, then spend it ramming whoever is in front of you.</p>
         <div class="row"><button class="btn primary grow" data-a="solo">${ico('flag')} Race</button><button class="btn icon" data-a="help" aria-label="How to play">${ico('help')}</button></div>
         <div class="row"><button class="btn grow" data-a="duo">${ico('users')} 2 players</button><button class="btn grow" data-a="online">${ico('globe')} Online</button></div>
-        <p style="font-size:12px">3 tracks · 3 drivers · 10 outfit colours · 2 players on one screen · up to 4 online</p></div></div>`),
+        <p style="font-size:12px">3 tracks · 3 drivers · 10 outfit colours · 2 players on one screen · up to 4 online</p>
+        <p style="font-size:12px" id="pad-title"></p></div></div>`),
       el(`<div id="online" class="screen"><div class="steps tabs" id="steps3"></div><div class="card panel" id="opanel"></div></div>`),
       el(`<div id="garage" class="screen"><div class="steps tabs" id="steps"></div><div class="card panel" id="gpanel"></div></div>`),
       el(`<div id="tracksel" class="screen center"><div class="steps tabs" id="steps2"></div><div class="card col" style="width:980px;max-width:100%;max-height:100%;overflow:auto;gap:16px">
         <div class="row between"><div><span class="label">Step 3 of 3</span><h2>Pick a track</h2></div><span class="label" id="tinfo"></span></div><div class="tracks" id="tracks"></div>
+        <div class="row between" id="pad-two" style="display:none"><div><span class="label">Controls</span><div id="pad-who" style="font-weight:500"></div><p style="font-size:12px" id="pad-tip"></p></div><button class="btn" data-a="swap" id="pad-swap">Swap</button></div>
         <div class="row between"><button class="btn" data-a="go:kart">${ico('left')} Back</button><button class="btn primary" data-a="race">${ico('flag')} Start race</button></div></div></div>`),
       el(`<div id="hud" class="screen"><div id="streaks"></div><div id="splat"></div>
         <div class="hud-tl"><div class="card glass"><div class="place" id="h-place">1st</div></div><div class="card glass"><span class="label">Lap</span><div class="big" id="h-lap">1/3</div></div></div>
@@ -66,7 +70,7 @@ export class UI {
           <div class="hx br"><div class="card glass" style="text-align:right"><div class="big" id="x1-speed">0</div><span class="label">km/h</span></div><div class="card glass item empty" id="x1-item">${ico('none')}<span class="nm" id="x1-itemn">Item</span></div></div>
           <div class="hx toasts" id="x1-toast"></div><div class="hx wrongway" id="x1-wrong">Wrong way</div><div class="hx keysx" id="x1-keys"></div></div>
         <div id="count"></div><div id="toast"></div><div id="wrong">Wrong way</div>
-        <div id="hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive</span><span><kbd>Space</kbd> hop, hold to drift</span><span><kbd>J</kbd> bump or ram</span><span><kbd>K</kbd> item</span><span><kbd>Esc</kbd> pause</span></div>
+        <div id="hint">${KEYS1}</div>
         <div id="debug"></div></div>`),
       el(`<div id="pause" class="screen center dim"><div class="card col" style="width:340px"><h2 id="p-head">Paused</h2>
         <button class="btn primary wide" data-a="resume">Resume</button><button class="btn wide" data-a="restart" id="p-restart">${ico('restart')} Restart race</button>
@@ -79,7 +83,7 @@ export class UI {
         <span><kbd>K</kbd> <kbd>C</kbd></span><span>Use item</span><span><kbd>R</kbd></span><span>Reset to the track</span><span><kbd>Esc</kbd> <kbd>M</kbd></span><span>Pause, mute</span></div>
         <p><b style="color:var(--ink)">Heat.</b> Drifting fills the Heat meter through three tiers. Let go of drift to cash it in as a boost, or press bump mid-drift to spend it on a Ram that shoves the kart ahead. A full meter spins them out.</p>
         <p><b style="color:var(--ink)">Bumpers.</b> Each Ram you take costs a bumper pip. At zero pips you get knocked twice as far. Pips come back every lap.</p>
-        <p>A gamepad works too: stick to steer, right trigger gas, left trigger brake, right bumper drift, X bump, left bumper item.</p>
+        <p><b style="color:var(--ink)">Controller.</b> Plug it in and press any button. Stick or D-pad steers, <kbd>RT</kbd> or <kbd>A</kbd> gas, <kbd>LT</kbd> or <kbd>B</kbd> brake, <kbd>RB</kbd> drift, <kbd>X</kbd> bump, <kbd>LB</kbd> or <kbd>Y</kbd> item, <kbd>Start</kbd> pause, <kbd>Back</kbd> reset. In the menus the stick moves the highlight, <kbd>A</kbd> selects and <kbd>B</kbd> goes back. In a two-player race one controller is player 1 and the keyboard is player 2; two controllers get one player each.</p>
         <p><b style="color:var(--ink)">Two players.</b> Pick 2 players on the title screen and the race splits the screen in half. Player 1 drives with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, <kbd>Space</kbd> drift, <kbd>F</kbd> bump, <kbd>E</kbd> item. Player 2 drives with the arrow keys, <kbd>Right Shift</kbd> drift, <kbd>/</kbd> bump, <kbd>.</kbd> item. With one gamepad plugged in it belongs to player 2; with two, each player gets one.</p>
         <p><b style="color:var(--ink)">Online.</b> Pick Online on the title screen. One player hosts and shares the four-letter room code; up to three friends open the same page, pick Online and type it in. The host picks the track and starts. Everyone uses the one-player keys.</p>
         <button class="btn primary" data-a="closehelp">Got it</button></div></div>`),
@@ -104,7 +108,7 @@ export class UI {
   }
   setMuted(m) { this.muted = m; const b = this.root.querySelector('[data-a="mute"]'); if (b) b.innerHTML = ico(m ? 'mute' : 'sound'); }
   setMusic(on) { this.$('musicbtn').textContent = 'Music: ' + (on ? 'on' : 'off'); }
-  show(list) { this.cur = list; for (const s of this.root.querySelectorAll('.screen')) s.classList.toggle('on', list.includes(s.id)); }
+  show(list) { this.padClear(); this.cur = list; for (const s of this.root.querySelectorAll('.screen')) s.classList.toggle('on', list.includes(s.id)); }
   primary() { const on = [...this.root.querySelectorAll('.screen.on')].pop(); const b = on && [...on.querySelectorAll('.btn.primary')].pop(); if (b) b.click(); }
   loading(f, txt) { this.$('loadbar').style.width = Math.round(f * 100) + '%'; if (txt) this.$('loadtxt').textContent = txt; }
 
@@ -143,7 +147,40 @@ export class UI {
     this.steps('track'); const s = this.sel;
     this.$('tracks').innerHTML = TRACKS.map(t => `<button class="tile track ${t.id === s.track ? 'sel' : ''}" data-a="pick:track=${t.id}"><img src="assets/ui/track_${t.id}.jpg" alt=""><div class="txt"><div class="name">${t.name}</div><div class="sub">${t.blurb}</div><div class="sub">${lengths[t.id] ? Math.round(lengths[t.id]) + ' m · ' : ''}${t.laps} laps</div></div></button>`).join('');
     this.$('tinfo').textContent = this.sel.players === 2 ? '2 players · 4 rivals · split screen' : '6 karts';
+    this.drawPads();
   }
+  // ---- controllers: what is plugged in, who has it, and moving through the menus with one
+  setPads(count, labels) { this.padCount = count; this.padLabels = labels; this.drawPads(); }
+  drawPads() {
+    const n = this.padCount || 0, l = this.padLabels || ['WASD keys', 'Arrow keys'];
+    put(this.$('pad-title'), n ? `${n} controller${n > 1 ? 's' : ''} connected. Stick moves, A selects, B goes back.` : 'Controller: plug it in and press any button on it.');
+    this.$('pad-two').style.display = this.sel.players === 2 ? '' : 'none';
+    put(this.$('pad-who'), `Player 1: ${l[0]} · Player 2: ${l[1]}`); this.$('pad-swap').style.display = n ? '' : 'none';
+    put(this.$('pad-tip'), n === 0 ? 'Using a controller? Plug it in and press any button on it.' : n === 1 ? 'A second controller? Press any button on it.' : '');
+  }
+  padItems() {
+    const on = this.cur.filter(s => s !== 'hud'), over = on.includes('help') ? ['help'] : on.filter(s => s === 'pause' || s === 'results'), top = over.length ? over : on;
+    return top.flatMap(id => [...this.$(id).querySelectorAll('[data-a]')]).filter(e => !e.disabled && e.offsetParent !== null);
+  }
+  padCur(items = this.padItems()) { if (!this.padA) return null; const same = items.filter(e => e.dataset.a === this.padA); return same[this.padN] || same[0] || null; }
+  padSet(e, items) { for (const o of this.root.querySelectorAll('.padfocus')) if (o !== e) o.classList.remove('padfocus'); this.padA = e.dataset.a; this.padN = items.filter(o => o.dataset.a === this.padA).indexOf(e); e.classList.add('padfocus'); e.scrollIntoView({ block: 'nearest' }); }
+  padMove(dx, dy) {
+    const items = this.padItems(); if (!items.length) return; const cur = this.padCur(items);
+    if (!cur) { this.padSet(items.filter(e => e.classList.contains('primary')).pop() || items[0], items); return; }
+    const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, box = cur.closest('.card, .steps');
+    const pick = (list, cone) => { let best = null, bs = 1e9;
+      for (const e of list) {
+        if (e === cur) continue; const q = e.getBoundingClientRect(), ex = q.left + q.width / 2 - cx, ey = q.top + q.height / 2 - cy, along = dx ? ex * dx : ey * dy, across = Math.abs(dx ? ey : ex);
+        const ahead = dx > 0 ? q.left >= r.right - 4 : dx < 0 ? q.right <= r.left + 4 : dy > 0 ? q.top >= r.bottom - 4 : q.bottom <= r.top + 4;     // fully past this one's edge
+        if (!ahead || (cone && across > along * 3)) continue; const sc = along + across * 2.5; if (sc < bs) { bs = sc; best = e; }
+      } return best; };
+    const best = pick(items.filter(e => e.closest('.card, .steps') === box)) || pick(items, true);     // stay inside the same panel while it has somewhere to go; leave it only for something roughly straight ahead
+    if (best) this.padSet(best, items);
+  }
+  padOk() { const e = this.padCur(); if (e) e.click(); else this.primary(); }
+  padBack() { const items = this.padItems(), e = items.find(o => o.dataset.a === 'resume' || o.dataset.a === 'closehelp') || items.find(o => o.textContent.trim().startsWith('Back')); if (e) e.click(); }
+  padSync() { if (!this.padA) return; const items = this.padItems(), e = this.padCur(items); if (e && !e.classList.contains('padfocus')) this.padSet(e, items); }
+  padClear() { if (!this.padA) return; this.padA = null; for (const o of this.root.querySelectorAll('.padfocus')) o.classList.remove('padfocus'); }
   // ---- online room: before joining, a name box with Host and Join; in a room, the code, who is in, and the track
   renderOnline(st) {
     this.steps('online'); const s = this.sel, room = st.status === 'room', busy = st.status === 'connecting', me = st.players[st.you];
@@ -176,7 +213,7 @@ export class UI {
     const path = () => { g.beginPath(); for (let k = 0; k <= tr.N; k += 2) { const [x, y] = this.mp(tr.px[k % tr.N], tr.pz[k % tr.N]); k ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); };
     path(); g.strokeStyle = '#0a0a0a'; g.lineWidth = 13; g.stroke(); path(); g.strokeStyle = '#ffffff'; g.lineWidth = 9; g.stroke();
     const [sx, sy] = this.mp(tr.px[0], tr.pz[0]); g.fillStyle = '#0a0a0a'; g.fillRect(sx - 8, sy - 2.5, 16, 5);
-    this.mbase = c; this.$('r-track').textContent = tr.name; this.$('hint').style.opacity = 1; this.hintT = 14;
+    this.mbase = c; this.$('r-track').textContent = tr.name; const hint = this.padCount ? PAD : KEYS1; if (this.$('hint')._h !== hint) { this.$('hint')._h = hint; this.$('hint').innerHTML = hint; } this.$('hint').style.opacity = 1; this.hintT = 14;
   }
   hud(k, w, dt, dbg) {
     put(this.$('h-place'), ord(k.place)); put(this.$('h-lap'), Math.min(k.lap + 1, w.laps) + '/' + w.laps); put(this.$('h-time'), fmt(k.finished ? k.finishTime : w.raceTime));
@@ -195,10 +232,9 @@ export class UI {
     if (dbg) { const d = this.$('debug'); d.style.display = 'block'; d.textContent = dbg; }
   }
   // ---- two-player HUD: one small set per half of the screen
-  setSplit(on) {
+  setSplit(on, kinds = ['keys1', 'keys2']) {
     this.split = on; this.$('hud').classList.toggle('two', on); this.hx = [{}, {}];
-    if (on) { const pads = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(p => p && p.connected).length;
-      for (const i of [0, 1]) { const e = this.$(`x${i}-keys`); e.innerHTML = (i === 1 && pads === 1) || pads > 1 ? PAD : KEYS2[i]; e.style.opacity = 1; } this.keysT = 16; }
+    if (on) { for (const i of [0, 1]) { const e = this.$(`x${i}-keys`); e.innerHTML = HINTS[kinds[i]] || KEYS2[i]; e.style.opacity = 1; } this.keysT = 16; }
   }
   hudHalf(i, k, w, dt) {
     const c = this.hx[i], $ = n => this.$(`x${i}-${n}`), set = (n, v) => { if (c[n] !== v) { c[n] = v; return true; } return false; };
